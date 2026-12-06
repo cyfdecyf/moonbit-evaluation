@@ -2,7 +2,7 @@
 
 > 实验日期：2026-12-05 · 机器：Arch Linux x86_64，16 核，32GB 内存
 > 工具链：`moon 0.1.20261126` / `moonc v1.0.0-rc1 (2026-11-26)` · 对照：Node 22.12.0、Python 3.14.7（pandas / numpy / aiohttp 3.14）
-> 原则：所有工具安装在项目目录内，**未修改任何系统配置**（见 §2、§9）。
+> 原则：所有工具安装在项目目录内，**未修改任何系统配置**（见 §2、§10）。
 
 ---
 
@@ -225,10 +225,82 @@ DuckDB 内部多线程（进程 user 时间 2.2s / wall 0.35s），是绕开 Moo
 | 前端：大型 SPA | ⚠️ 观望 | 路由 / 状态 / 组件生态远不及 React/Vue 系 |
 | 数据分析：计算型脚本、单文件分发的数据工具 | ✅ 可以 | 比 Python 快且免环境；配合 DuckDB 补 SQL 与多线程 |
 | 数据分析：探索式分析 / 研究 | ❌ 不推荐 | 没有 Jupyter、pandas 级别的交互与可视化生态，Python 仍是更好的选择 |
+| **对 AI coding agent** | 编译器报错 ≈ 修复指令、`.mbti` 接口文件可 grep、模板自带 `AGENTS.md`、增量检查 <1s：本次 4 个程序在首次通过编译后都一次跑通；代价是训练语料里的旧 API 全部失效，每一步都要查接口文件（详见 §8） |
 
 ---
 
-## 8. 复现步骤
+## 8. 主观使用感受：MoonBit 对 AI coding agent 意味着什么
+
+> 本节是评价而非测量。依据是本次会话里我（AI 助手）**没有任何 1.0 版本的经验**、只靠工具链与文档从零上手的过程：四个 MoonBit 程序（HTTP 服务、rabbita 应用、指标 + 回测、DuckDB 查询）从空白文件到跑通，各用了 2～5 轮 `moon check` → 修改的循环，合计约 15 轮，每轮增量检查都在 1s 内。
+
+### 8.1 一个值得记录的数据点
+
+四个程序在**首次通过编译后都一次跑通**，没有一个需要运行时调试：
+
+| 程序 | 首次编译通过后的表现 |
+|---|---|
+| HTTP 服务 | 5 条路由全部正确；`/fib/abc` 解析失败时断开连接是观察到的设计问题，不是逻辑 bug |
+| rabbita 自选股 | Playwright 的 7 项交互断言全部通过，0 条 console 错误 |
+| 指标 + 回测 | 与 numpy/pandas 的结果一致到 ~1e-12 |
+| DuckDB 查询 | 三条 SQL 首次链接成功即正确 |
+
+这当然有程序小的因素，但对比我写 Python 时的典型体验（编译通过只意味着语法通过，类型、字段名、单位错误要到运行时才暴露），差异是实质性的：**MoonBit 把大部分 review 提前到了编译期**。
+
+### 8.2 对 agent 真正有帮助的地方
+
+**1. 编译器报错 ≈ 修复指令。** 每条诊断都有错误码、精确位置、“has type / wanted” 对照、拼错方法名的 `did you mean`、弃用项的直接替换写法。本次实际遇到的例子：
+
+- `This expression has type: Int64, wanted: Int` → 把 `0..<n` 改成 `0L..<n`
+- `Warning (deprecated): Use str[:] or str[:].to_string() instead` → `request.path[5:]`
+- `Warning (deprecated_syntax): This fn is asynchronous but not annotated ... use arrow function` → `(request, conn) => {...}`
+- `(hint: did you mean Reader::_get_internal_buffer? impl cannot be invoked directly as method unless explicitly promoted via extend)`
+- `This function has no parameter with label offset~`
+
+我几乎不需要为“怎么改”去读文档，报错本身就是答案。对比：Rust 的借用检查错误常需要理解生命周期才能改；Python/JS 的错误要到运行时才出现。
+
+**2. `.mbti` 接口文件 = 可 grep 的 API 全集。** 工具链为每个核心包附带 `pkg.generated.mbti`（几十到几百行的纯文本签名），本次我定位每一个 API 靠的都是 grep 它：`Server::run_forever` 的回调签名、`ServerConnection::send_response`、`Utf8TextView::write_string`、`@string.parse_int64`、`Addr::parse`，以及 rabbita 的 `input(on_input=)`、`Emit[Msg]` 结构体、duckdb 的 `connect(on_ready~)`。发现成本 ≈ 一次 grep，而不是翻网页或读源码。`moon info` 会为自己的包生成同名文件，模板的 `AGENTS.md` 把“`.mbti` 没变 = 重构没有改变对外 API”作为一条机器可检查的约定——这对需要大规模重构代码的 agent 很有价值。TypeScript 的 `.d.ts` 是最接近的类比；Python 的 API 面藏在 docstring 和源码里，Rust 则主要靠 docs.rs。
+
+**3. Agent 是官方定位，工具链里有对应设计。**
+
+- 官网标题就是 “The Language and Toolchain for Agents”；`moon new` 模板自带 `AGENTS.md`（块结构约定、`moon fmt` / `moon info` / `moon test --update` / `moon coverage analyze` 的工作流、快照测试写法）。
+- `moon ide` 提供 `peek-def` / `outline` / `find-references` 等面向 agent 的导航命令（模板提到配套的 agent guide skill；**本次未试用**）。
+- 1.0 RC 博客描述的 “code mode”：单文件 `.mbtx` 脚本 + 前置元数据声明依赖，让 agent 写小程序回答问题；宏在 Wasm 沙箱里运行，限制依赖包宏的访问能力（供应链安全）。
+- 实验性的 `moon prove` 可对函数写前置/后置条件做证明（**未试用**）。
+
+**4. 反馈回路短。** `moon check` 增量 <1s，debug 构建 0.6～0.75s，release 1.3s，前端热更新 0.25s，`moon test --target all` 一次跑所有后端。agent 的“改—验”循环越短，走偏的机会越少。
+
+**5. 类型系统替 agent 兜底。** 无 null、`Result` + `raise`（`try?` 一行兜住）、穷尽 `match`、ADT。编译通过后我对正确性的信心明显高于动态语言；JSON 字面量模式匹配（`{ "action": "opened", "pull_request": { "title": String(title), .. }, .. }`）这类能力对处理结构化事件很顺手。
+
+**6. 代码紧凑、块结构。** `///|` 分块让局部修改互不影响；标签参数与可选参数让 `div(class="app") <| [...]` 这种 DSL 式代码无需宏；结构体更新 `{ ..q, price: ... }`；管道 `conn..send_response(404, "Not Found").end_response()`。同样功能的代码量比 Java/Go 少，agent 输出的 token 也少，`moon fmt` 再把输出规范化。
+
+### 8.3 对 agent 的代价
+
+**1. 训练语料过期，而且 1.0 前变动频繁。** 本次约一半的编译错误来自我记忆中的旧版 API：`moon.mod.json` / `moon.pkg.json`（现为 `moon.mod` / `moon.pkg`）、`@strconv`（现为 `@string.parse_*`）、类型后的 `derive(...)`（现为类型上方的 `#derive(...)`）、`substring(offset=)`、`moon run --standalone`（现为 `.mbtx`）。另一半是语言本身的小陷阱（§6）。这意味着 agent **必须**以 `.mbti` 或文档为准，不能凭记忆；好消息是编译器已冻结，1.0 之后这部分知识会稳定下来。
+
+**2. 后端矩阵是额外的认知负担。** 写之前要清楚目标：`core/async` 不支持 wasm-gc；文件 IO 在 wasm-gc 不可用；包可以声明 `supported_targets`；多后端库要靠 `#cfg(target="native")` 条件导入。agent 需要把“这段代码跑在哪个后端”纳入每一步推理。
+
+**3. 生态不能靠常识猜。** 第三方包的文档常常只有 `.mbti`；错误类型可能既无 `Show` 也无 `Debug`；同一个依赖在 RC 工具链下编译失败、legacy 配置被静默丢弃（§5.3、§6）。这些问题 agent 能处理，但每一处都要多花 1～3 轮。
+
+**4. 诊断信息精确但冗长。** 每条错误带 8～12 行的源码框图，对人是友好，对 agent 是 token 成本；一次十个错误就是一屏多。
+
+**5. 没有社区记忆可依赖。** 遇到问题时没有 StackOverflow 答案，agent 只能靠报错、`.mbti` 和官方文档推理——好处是被迫读真实接口，坏处是慢。
+
+### 8.4 与现有语言相比（对 agent 的折中）
+
+| | agent 的典型体验 | MoonBit 的差异 |
+|---|---|---|
+| Python | 模型记忆近乎完美、写得快；错误到运行时才暴露，依赖测试兜底 | 必须查接口文件，但编译通过即可信；逐行数值计算快 1.7～4.5×，无环境问题 |
+| TypeScript / JS | 最接近：都有可 grep 的接口文件、都严格；`tsc` 在中型项目上有秒级延迟，`any` 是后门 | 编译更快（本规模下 <1s）、运行时更小（2.8MB vs 90MB）、前端产物更小；无 `any`，但生态几乎为零 |
+| Rust | 编译慢，借用检查错误是 agent 的主要痛点；cargo 生态成熟 | GC + 无借用检查：本次 15 轮循环里没有一条生命周期错误；冷编译秒级；代价是性能上限与生态 |
+| Go | 编译快、GC、单二进制，与 MoonBit 气质相近；有 goroutine 与成熟生态 | MoonBit 多了 ADT / 模式匹配 / 无 null；少了多线程与十几年的库（本次未实测 Go） |
+
+### 8.5 我的取舍
+
+作为 agent，我愿意用 MoonBit 写“小而要求正确”的程序：HTTP 服务、CLI、数据处理、前端组件——编译器会把我的大部分错误在 1 秒内指出来，而且指出的就是改法；类型系统让一次成型的概率很高。我不愿意在没有 `.mbti` / 文档可查的情况下凭记忆写它，因为记忆中的 API 大概率已过期；也不愿在 1.0 正式版之前把它放进需要长期维护的核心系统。它最打动我的不是性能数字，而是**工具链把“给 agent 用”当成一等需求来设计**：报错、接口文件、`AGENTS.md`、快照测试、单文件脚本，每一项都在缩短 agent 的“想—写—验”距离。这套思路值得其他语言工具链借鉴。
+
+---
+
+## 9. 复现步骤
 
 ```bash
 cd <项目根目录> && source env.sh    # env.sh 基于自身位置计算路径，从任意目录 source 都可以
@@ -262,7 +334,7 @@ MOON_AR="$(command -v ar)" MOON_CC=../../.tools/cc-duckdb.sh moon build --target
 
 ---
 
-## 9. 目录结构、体积与清理
+## 10. 目录结构、体积与清理
 
 ```
 moonbit/                  # 项目根目录（脚本与配置全部使用相对于它的路径）
@@ -288,7 +360,7 @@ moonbit/                  # 项目根目录（脚本与配置全部使用相对�
 
 ---
 
-## 10. 参考
+## 11. 参考
 
 - 1.0 RC 公告：https://www.moonbitlang.com/blog/moonbit-1-0-rc
 - 下载与安装：https://www.moonbitlang.com/download/
