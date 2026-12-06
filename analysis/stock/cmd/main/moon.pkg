@@ -1,0 +1,7 @@
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/bench",
+  "moonbitlang/core/math",
+}
+
+pkgtype(kind: "executable")

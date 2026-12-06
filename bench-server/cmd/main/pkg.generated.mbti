@@ -1,0 +1,18 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "username/serverbench/cmd/main"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(@json.ToJson)
+type Msg
+
+// Type aliases
+
+// Traits

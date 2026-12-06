@@ -1,0 +1,17 @@
+import {
+  "mizchi/duckdb",
+  "moonbitlang/core/bench",
+}
+
+pkgtype(kind: "executable")
+
+// 依赖包里的 legacy 链接参数(-L/usr/lib ... -lduckdb)没有被 1.0 RC 工具链传递到可执行文件的链接命令，
+// 因此这里显式加上 -lduckdb；头文件/库的搜索路径与 rpath 由项目根目录的 .tools/cc-duckdb.sh
+// 通过 MOON_CC 注入（见 README §5.3 / §8）。
+options(
+  link: {
+    "native": {
+      "cc-link-flags": "-lduckdb",
+    },
+  },
+)

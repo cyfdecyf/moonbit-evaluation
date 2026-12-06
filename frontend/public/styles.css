@@ -1,0 +1,97 @@
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap");
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: #171717;
+  font-family: "Manrope", "Avenir Next", "Trebuchet MS", sans-serif;
+  background:
+    radial-gradient(980px 460px at 8% -10%, rgba(255, 143, 184, 0.22), transparent 72%),
+    radial-gradient(1060px 560px at 100% -14%, rgba(255, 184, 219, 0.18), transparent 70%),
+    #f7f9ff;
+}
+
+#app {
+  padding: 112px 20px 68px;
+}
+
+.app {
+  max-width: 700px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(2.15rem, 6vw, 3.2rem);
+  line-height: 1.03;
+}
+
+.lead {
+  margin: 12px 0 0;
+  color: #6b7280;
+  font-size: 1.02rem;
+}
+
+.click-btn {
+  display: block;
+  width: fit-content;
+  margin: 24px auto 0;
+  padding: 12px 18px;
+  border: 1px solid #0f0f0f;
+  border-radius: 999px;
+  color: #fff;
+  background: #111;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.click-btn:hover {
+  transform: translateY(-1px);
+  opacity: 0.95;
+}
+
+.next {
+  max-width: 560px;
+  margin: 140px auto 0;
+  color: #6b7280;
+  font-size: 0.95rem;
+}
+
+.next-title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.next-list {
+  display: inline-block;
+  margin: 12px auto 0;
+  padding-left: 20px;
+  line-height: 1.65;
+  text-align: left;
+}
+
+.inline-link {
+  color: inherit;
+  text-decoration-color: #9ca3af;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  #app {
+    padding-top: 28px;
+  }
+}
+.toolbar{display:flex;gap:8px;align-items:center;margin:12px 0}
+.toolbar input{padding:6px 8px;border:1px solid #ccc;border-radius:6px;min-width:220px}
+.summary{color:#666;font-size:14px}
+table.quotes{border-collapse:collapse;width:100%}
+table.quotes th,table.quotes td{border-bottom:1px solid #eee;padding:6px 10px;text-align:left}
+table.quotes td.num{text-align:right;font-variant-numeric:tabular-nums}
+.up{color:#c0392b}.down{color:#1e8449}

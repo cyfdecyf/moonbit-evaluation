@@ -1,0 +1,18 @@
+# 本地工具链与缓存（见 README §2、§9）
+.moon/
+.node/
+.uvcache/
+.tools/duckdb/
+.playwright-mcp/
+
+# 构建产物与依赖缓存
+_build/
+.mooncakes/
+target/
+frontend/dist/
+core.[0-9]*
+
+# 生成的数据集（用 analysis/gen_data.py 重新生成）
+analysis/bars.csv
+
+.DS_Store
